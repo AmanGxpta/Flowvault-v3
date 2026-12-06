@@ -6,7 +6,7 @@ import { OpenSupplyFlows } from "./earn/OpenSupplyFlows";
 import { PairPicker, type Pair } from "./PairPicker";
 import { SpotDesk } from "./SpotDesk";
 import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
-import { ArrowDownUp, ArrowUpRight, BarChart3, Layers, Sparkles, Wallet, Search, SlidersHorizontal, Plus, X, ChevronRight, Send, Sprout, Activity, Share2, Download, Landmark, TrendingUp } from "lucide-react";
+import { ArrowDownUp, ArrowUpRight, BarChart3, Layers, Sparkles, Wallet, Search, SlidersHorizontal, Plus, X, ChevronRight, Send, Sprout, Activity, Share2, Download, Landmark, TrendingUp, Bot } from "lucide-react";
 import { MarketPanel } from "./MarketPanel";
 import { TokenIcon, tokenLogo } from "./AssetIdentity";
 import { Skel } from "./Skel";
@@ -39,7 +39,7 @@ import { CollectSend } from "./collect/CollectSend";
 import { OrderTicket, type OrderDraft } from "./OrderTicket";
 
 export const destinations = [
-  { id: "portfolio", label: "Portfolio", Icon: Wallet }, { id: "hub", label: "Research", Icon: Sparkles }, { id: "research", label: "Markets", Icon: BarChart3 }, { id: "swap", label: "Swap", Icon: ArrowDownUp },
+  { id: "portfolio", label: "Portfolio", Icon: Wallet }, { id: "agents", label: "Agents", Icon: Bot }, { id: "hub", label: "Research", Icon: Sparkles }, { id: "research", label: "Markets", Icon: BarChart3 }, { id: "swap", label: "Swap", Icon: ArrowDownUp },
   { id: "strategies", label: "Earn", Icon: Sprout }, { id: "credit", label: "Borrow", Icon: Landmark },
   { id: "trade", label: "Trade", Icon: TrendingUp }, { id: "activity", label: "Activity", Icon: Activity },
 ];

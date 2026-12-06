@@ -4,6 +4,7 @@
 // last result and Run now) and everything waiting for your approval with its hazard scan. Data loads together, revisits
 // open on the last known state, and changes animate in place. Every action opens an existing flow; nothing executes
 // from this page. Demo Mode runs the same page on the example workspace.
+import { AgentsInsight } from "./AgentsInsight";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, ArrowUpRight, Bookmark, Check, ChevronRight, Layers, MoreHorizontal, Play, Plus, RefreshCw, Sparkles, Target, Wallet, Zap } from "lucide-react";
 import { api } from "../live";
@@ -198,12 +199,14 @@ export function ResearchHub({ v }: { v: any }) { // eslint-disable-line @typescr
     </section>;
   if (locked) return <div className="fv-hub fv-fadein">
     {hero}
+    <AgentsInsight go={(view) => v.navigate(view)} />
     <PublicResearch rates={c.rates} stakeApy={c.stakeApy} loading={!loaded.core} />
     <LockedResearch connect={connect} demo={() => v.toggleJudge?.()} />
   </div>;
 
   return <div className="fv-hub fv-fadein">
     {hero}
+    <AgentsInsight go={(view) => v.navigate(view)} />
     {note && <p className="fv-notice fv-hub-note fv-rise" role="status">{note}</p>}
 
     <div className="fv-hub-stats">

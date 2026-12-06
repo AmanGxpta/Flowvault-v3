@@ -3,7 +3,7 @@
 // Agents: a fleet of named agents that compete to manage your money on Hedera. Each has its own Hedera account and
 // can only pull what your allowance lets it; every decision is on HCS before the trade; the Arena scores them
 // against a plain DCA and replaces the laggard.
-import { useCallback, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { accounts, approve, chosenWalletId, connect, selectWallet, sendSepolia, signMessage, transfer } from "@/lib/flowvault/agents/owner-wallet";
 import { evmProvider, rememberSession, useMultiWallets } from "@/lib/flowvault/wallets";
 
@@ -79,6 +79,17 @@ export function AgentsView() {
       setBusy(null);
     }
   };
+  // Research → "Put an agent on it" opens this screen with ?spawn=<strategy>: spawn it once, then drop the parameter.
+  const spawnedFromLink = useRef(false);
+  useEffect(() => {
+    if (spawnedFromLink.current || !data?.owner || busy) return;
+    const url = new URL(window.location.href), kind = url.searchParams.get("spawn");
+    if (!kind || !data.presets?.[kind]) return;
+    spawnedFromLink.current = true;
+    url.searchParams.delete("spawn");
+    window.history.replaceState(null, "", url.toString());
+    void create(kind);
+  });
   const agentLines = (a: any) => [
     { label: "Agent", value: a.ensName ?? a.label },
     { label: "Hedera account", value: a.account, href: `${HS}/account/${a.account}` },
