@@ -52,8 +52,8 @@ export function VerifyView() {
               </div>
               <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
                 {a.checks.map((c) => (
-                  <div key={c.id} title={c.detail} style={{ padding: "8px 12px", borderRadius: 10, background: c.ok ? "var(--fvb-E2EAD6)" : "var(--fvb-F6E3DE)", color: c.ok ? "var(--fvc-3F6B3C)" : "var(--fvc-9A3F32)", fontSize: 13, fontWeight: 600 }}>
-                    {c.ok ? "✓" : "✕"} {CHECK_NAMES[c.id]} <span style={{ fontWeight: 400 }}>· {c.detail}</span>
+                  <div key={c.id} title={c.detail} style={{ padding: "8px 12px", borderRadius: 10, background: c.status === "verified" ? "var(--fvb-E2EAD6)" : c.status === "incomplete" ? "var(--fvb-F6EBDD)" : "var(--fvb-F6E3DE)", color: c.status === "verified" ? "var(--fvc-3F6B3C)" : c.status === "incomplete" ? "var(--fvc-8A5F25)" : "var(--fvc-9A3F32)", fontSize: 13, fontWeight: 600 }}>
+                    {c.status === "verified" ? "✓" : c.status === "incomplete" ? "…" : "✕"} {CHECK_NAMES[c.id]}{c.status === "incomplete" ? " (incomplete)" : ""}{c.total !== undefined ? ` · ${c.checked}/${c.total}` : ""} <span style={{ fontWeight: 400 }}>· {c.detail}</span>
                   </div>
                 ))}
               </div>

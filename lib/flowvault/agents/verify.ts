@@ -8,7 +8,8 @@ import { recordHash, type AgentRecord, type DecisionRecord, type LifecycleRecord
 import { score, type Score } from "./arena.ts";
 import { mirror, mirrorTxId, readTopic, txUrl, type TopicMessage } from "./mirror.ts";
 
-export interface Check { id: "decision_first" | "linked" | "single_writer"; ok: boolean; detail: string }
+/** ok is true only when the check is fully VERIFIED; "incomplete" (some lookups unavailable or not attempted) is not ok. */
+export interface Check { id: "decision_first" | "linked" | "single_writer"; ok: boolean; status: "verified" | "failed" | "incomplete"; checked?: number; total?: number; detail: string }
 export interface AgentVerification {
   agent: string;
   label: string | null;
@@ -62,13 +63,14 @@ export async function verifyMessages(topic: string, msgs: TopicMessage[], txTime
     const life = rows.filter((x) => x.r.type === "lifecycle").map((x) => x.r as LifecycleRecord);
     for (const x of rows) if (x.r.type === "decision") decisions.set(recordHash(x.r), { m: x.m, r: x.r });
     const outs = rows.filter((x) => x.r.type === "outcome") as { m: TopicMessage; r: OutcomeRecord }[];
-    let unlinked = 0, early = 0, unknownTime = 0;
+    let unlinked = 0, early = 0, unknownTime = 0, txTotal = 0;
     const trades: AgentVerification["trades"] = [];
     for (const o of outs) {
       const d = decisions.get(o.r.decision);
       if (!d || d.m.seq > o.m.seq) { unlinked++; continue; }
       const txs = [];
       for (const id of o.r.txIds) {
+        txTotal++;
         const at = lookups++ < maxTxLookups ? await txTime(id) : null;
         const after = at ? later(at, d.m.consensusAt) : null;
         if (after === false) early++;
@@ -87,9 +89,13 @@ export async function verifyMessages(topic: string, msgs: TopicMessage[], txTime
       outcomes: outs.length,
       score: score(rows.map((x) => x.r)),
       checks: [
-        { id: "decision_first", ok: early === 0, detail: early ? `${early} transaction(s) reached consensus before their decision` : `every checked transaction came after its decision${unknownTime ? ` (${unknownTime} not checked)` : ""}` },
-        { id: "linked", ok: unlinked === 0, detail: unlinked ? `${unlinked} outcome(s) don't match a decision on the topic` : `all ${outs.length} outcomes match a decision hash` },
-        { id: "single_writer", ok: writers.length === 1, detail: writers.length === 1 ? `one writer: ${writers[0]}` : `several writers: ${writers.join(", ")}` },
+        early
+          ? { id: "decision_first", ok: false, status: "failed", checked: txTotal - unknownTime, total: txTotal, detail: `${early} transaction(s) reached consensus before their decision` }
+          : unknownTime
+            ? { id: "decision_first", ok: false, status: "incomplete", checked: txTotal - unknownTime, total: txTotal, detail: `${txTotal - unknownTime} of ${txTotal} transactions checked, all after their decision; ${unknownTime} couldn't be looked up` }
+            : { id: "decision_first", ok: true, status: "verified", checked: txTotal, total: txTotal, detail: `all ${txTotal} transactions reached consensus after their decision` },
+        { id: "linked", ok: unlinked === 0, status: unlinked ? "failed" : "verified", checked: outs.length, total: outs.length, detail: unlinked ? `${unlinked} outcome(s) don't match a decision on the topic` : `all ${outs.length} outcomes match a decision hash` },
+        { id: "single_writer", ok: writers.length === 1, status: writers.length === 1 ? "verified" : "failed", detail: writers.length === 1 ? `one writer: ${writers[0]}` : `several writers: ${writers.join(", ")}` },
       ],
       trades: trades.reverse(),
     });

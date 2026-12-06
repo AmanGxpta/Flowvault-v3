@@ -86,9 +86,10 @@ export function AgentsView() {
     const url = new URL(window.location.href), kind = url.searchParams.get("spawn");
     if (!kind || !data.presets?.[kind]) return;
     spawnedFromLink.current = true;
-    url.searchParams.delete("spawn");
+    const venue = url.searchParams.get("venue") === "uniswap-sepolia" ? "uniswap-sepolia" : undefined;
+    url.searchParams.delete("spawn"); url.searchParams.delete("venue");
     window.history.replaceState(null, "", url.toString());
-    void create(kind);
+    void create(kind, venue);
   });
   const agentLines = (a: any) => [
     { label: "Agent", value: a.ensName ?? a.label },
@@ -203,6 +204,13 @@ export function AgentsView() {
         <div style={{ ...card, display: "flex", flexDirection: "column", gap: "12px", maxWidth: "640px" }}>
           <div style={{ fontWeight: 600, fontSize: "16px" }}>Sign in with MetaMask on Hedera testnet</div>
           <div style={muted}>Signing is free and moves nothing. If your address has no Hedera testnet account yet, FlowVault creates one and sends it a little test HBAR.</div>
+          {data.featured ? (
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", padding: "10px 12px", borderRadius: 12, background: "var(--fvb-F4F7EE)", border: "1px solid var(--fvb-C9D9BF)" }}>
+              <span style={{ fontSize: 13, fontWeight: 600, flex: 1, minWidth: 220 }}>No wallet? See a live fleet: {data.featured.agents} agents, {data.featured.decisions} decisions on HCS.</span>
+              <Btn small primary onClick={() => { window.location.href = `?view=verify&topic=${data.featured.topicId}`; }}>View live public fleet</Btn>
+              <Btn small onClick={() => window.open(`https://hashscan.io/testnet/topic/${data.featured.topicId}`, "_blank")}>Its decisions on HashScan</Btn>
+            </div>
+          ) : null}
           {connectedEvm.length ? (
             <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
               <div style={{ fontSize: 13, fontWeight: 600 }}>Already connected to FlowVault: choose the wallet that owns your fleet (its Hedera testnet account holds the funds)</div>
@@ -288,7 +296,7 @@ export function AgentsView() {
                     </div>
                     <div style={{ display: "flex", gap: 18, flexWrap: "wrap" }}>
                       <div><div style={eyebrow}>VS PLAIN DCA</div><div style={{ marginTop: 3, fontSize: 20, fontWeight: 600, fontVariantNumeric: "tabular-nums", color: edge > 0 ? "var(--fvc-3F6B3C)" : edge < 0 ? "var(--fvc-9A3F32)" : "inherit" }}>{s.status === "scored" ? `${edge > 0 ? "+" : ""}${edge} bps` : "—"}</div></div>
-                      <div><div style={eyebrow}>P&amp;L</div><div style={{ marginTop: 3, fontSize: 20, fontWeight: 600, fontVariantNumeric: "tabular-nums", color: s.pnlPct > 0 ? "var(--fvc-3F6B3C)" : s.pnlPct < 0 ? "var(--fvc-9A3F32)" : "inherit" }}>{s.pnlPct === null || s.pnlPct === undefined ? "—" : `${s.pnlPct > 0 ? "+" : ""}${s.pnlPct}%`}</div></div>
+                      <div><div style={eyebrow} title="Reference-price strategy return: each buy valued at the real market price the agent decided on, marked at the latest price, vs USDC spent. Not realised profit from testnet fills.">REF. RETURN</div><div style={{ marginTop: 3, fontSize: 20, fontWeight: 600, fontVariantNumeric: "tabular-nums", color: s.pnlPct > 0 ? "var(--fvc-3F6B3C)" : s.pnlPct < 0 ? "var(--fvc-9A3F32)" : "inherit" }}>{s.pnlPct === null || s.pnlPct === undefined ? "—" : `${s.pnlPct > 0 ? "+" : ""}${s.pnlPct}%`}</div></div>
                       <div><div style={eyebrow}>CYCLES · FILLS</div><div style={{ marginTop: 3, fontSize: 20, fontWeight: 600, fontVariantNumeric: "tabular-nums" }}>{s.cycles ?? 0} · {s.fills ?? 0}</div></div>
                       <div><div style={eyebrow}>ALLOWANCE LEFT</div><div style={{ marginTop: 3, fontSize: 20, fontWeight: 600, fontVariantNumeric: "tabular-nums" }}>{usdc(a.allowance)}</div></div>
                     </div>

@@ -164,3 +164,13 @@ export async function boundOwner(sessionId: string): Promise<string | null> {
 export async function unbindOwner(sessionId: string) {
   await (await db()).prepare("DELETE FROM hedera_bindings WHERE session_id=?").bind(sessionId).run();
 }
+
+/** The busiest fleet (most recorded decisions), shown to visitors without a wallet. Public data only. */
+export async function featuredFleet(): Promise<{ topicId: string; agents: number; decisions: number } | null> {
+  const d = await db();
+  const r = await d.prepare("SELECT owner, COUNT(*) AS n FROM agent_events WHERE kind='decision' GROUP BY owner ORDER BY n DESC LIMIT 1").first<{ owner: string; n: number }>();
+  if (!r) return null;
+  const f = await fleetGet(r.owner);
+  const a = await d.prepare("SELECT COUNT(*) AS n FROM agents WHERE owner=? AND state!='pruned'").bind(r.owner).first<{ n: number }>();
+  return f ? { topicId: f.topicId, agents: a?.n ?? 0, decisions: r.n } : null;
+}

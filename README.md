@@ -13,7 +13,9 @@ A fleet of named AI agents manages part of your portfolio on Hedera. Each agent:
 - has **its own Hedera account** and can only pull what **your on-chain allowance** lets it, one trade at a time. Above
   it, Hedera itself refuses the transfer (`AMOUNT_EXCEEDS_ALLOWANCE`);
 - runs one of **six strategies**: Smart DCA, Momentum, RSI dip buyer, Bollinger mean reversion, Breakout, or
-  Volatility-targeted DCA, each scored on **mark-to-market P&L** and on cost vs a plain DCA;
+  Volatility-targeted DCA, each scored on cost vs a plain DCA and on a **reference-price strategy return** (buys
+  valued at the real market price the agent decided on, marked at the latest price; not realised profit from the
+  testnet pools' fills, whose prices are arbitrary);
 - writes **every decision to Hedera Consensus Service before anything moves**, and the outcome after;
 - is **scored by an Arena** against a plain DCA, from those HCS records only. The laggard is pruned and a variant of the
   leader is spawned in its place;
@@ -140,6 +142,8 @@ Deploy: `npm run build && node scripts/prepare-cloudflare.mjs --database-id <D1 
 
 ## Limits (honest)
 
+- Verify reports each check as **verified, failed or incomplete** with checked/total counts; a transaction it couldn't
+  look up makes the check incomplete, never a pass.
 - **Testnet only**, unaudited. Signals use real mainnet prices; fills happen in testnet pools whose prices are arbitrary.
 - FlowVault's operator pays agents' testnet fees and holds each agent's key (sealed with AES-GCM). The owner's allowance
   is the hard limit; owner keys are never held.

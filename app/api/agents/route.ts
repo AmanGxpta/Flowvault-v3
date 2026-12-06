@@ -3,7 +3,7 @@
 // Hedera sign-in (see ./auth). Agents only ever spend what the owner's on-chain allowance lets them.
 import { z } from "zod";
 import { session, mutation, json, failure } from "@/lib/flowvault/store";
-import { boundOwner, eventList, eventAdd, approvalList, agentGet, agentPut } from "@/lib/flowvault/agents/store";
+import { boundOwner, eventList, eventAdd, approvalList, agentGet, agentPut, featuredFleet } from "@/lib/flowvault/agents/store";
 import { createAgent, nameFleet, PRESETS, runArena, runCycle, setState, settleApprovals, standings } from "@/lib/flowvault/agents/runner";
 import * as ENS from "@/lib/flowvault/agents/ens";
 import * as U from "@/lib/flowvault/agents/uniswap";
@@ -33,7 +33,7 @@ async function owner(r: Request) {
 export async function GET(r: Request) {
   try {
     const { s, owner: o } = await owner(r);
-    if (!o) return json({ owner: null, presets: PRESETS }, s.cookie);
+    if (!o) return json({ owner: null, presets: PRESETS, featured: await featuredFleet().catch(() => null) }, s.cookie);
     const [{ fleet, standings: st }, events, approvals, usdc, hbar, ens] = await Promise.all([
       standings(o),
       eventList(o, { limit: 120 }),

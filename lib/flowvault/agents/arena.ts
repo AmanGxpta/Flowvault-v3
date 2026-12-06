@@ -28,7 +28,9 @@ export interface Score {
   deployedPct: number | null;
   /** Decision hashes whose outcome is missing (still pending, or the log is incomplete). */
   unsettled: number;
-  /** Mark-to-market profit: what the bought units are worth at the latest reference price vs what was spent. */
+  /** Reference-price strategy return: each buy valued as if filled at the real market price the agent decided on
+   * (spend ÷ reference price), marked at the latest reference price, vs the USDC spent. NOT the testnet pools'
+   * actual fills or fees (testnet prices are arbitrary); it measures the strategy's timing, not realised profit. */
   pnlPct: number | null;
   pnlUsd: number | null;
 }

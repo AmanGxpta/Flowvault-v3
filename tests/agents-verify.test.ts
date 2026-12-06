@@ -55,3 +55,14 @@ test("verify flags an outcome whose decision isn't on the topic, and a second wr
   assert.equal(checks.linked, false);
   assert.equal(checks.single_writer, false);
 });
+
+test("verify: unavailable lookups are 'incomplete', never a green pass, with checked/total counts", async () => {
+  const d = decision(1);
+  const msgs = [msg(1, "1000.0", d), msg(2, "1010.0", outcome(d, 2, ["0.0.7@999.0", "0.0.7@1001.0"]))];
+  const r = await verifyMessages("0.0.1", msgs, async () => null);
+  const c = r.agents[0].checks.find((x) => x.id === "decision_first")!;
+  assert.equal(c.ok, false);
+  assert.equal(c.status, "incomplete");
+  assert.equal(c.checked, 0);
+  assert.equal(c.total, 2);
+});
