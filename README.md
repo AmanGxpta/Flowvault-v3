@@ -4,7 +4,7 @@
 [`pre-agentic-markets`](https://github.com/AmanGxpta/Flowvault-v3/compare/pre-agentic-markets...ethglobal-agentic-markets)
 was built at the event (Dec 3–6, 2026).
 
-**Live app:** https://flowvault-agentic.amangpt314.workers.dev/?view=agents ·
+**Live app:** https://app.flowvault.live (also https://flowvault-agentic.amangpt314.workers.dev) ·
 **Verify a fleet (no sign-in):** https://flowvault-agentic.amangpt314.workers.dev/?view=verify&topic=0.0.11746389 ·
 **Build log:** [`doc/ethglobal/PLAN.md`](doc/ethglobal/PLAN.md) and [`doc/ethglobal/DECISIONS.md`](doc/ethglobal/DECISIONS.md)
 
@@ -12,6 +12,8 @@ A fleet of named AI agents manages part of your portfolio on Hedera. Each agent:
 
 - has **its own Hedera account** and can only pull what **your on-chain allowance** lets it, one trade at a time. Above
   it, Hedera itself refuses the transfer (`AMOUNT_EXCEEDS_ALLOWANCE`);
+- runs one of **six strategies**: Smart DCA, Momentum, RSI dip buyer, Bollinger mean reversion, Breakout, or
+  Volatility-targeted DCA, each scored on **mark-to-market P&L** and on cost vs a plain DCA;
 - writes **every decision to Hedera Consensus Service before anything moves**, and the outcome after;
 - is **scored by an Arena** against a plain DCA, from those HCS records only. The laggard is pruned and a variant of the
   leader is spawned in its place;

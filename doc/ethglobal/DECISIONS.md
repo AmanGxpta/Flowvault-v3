@@ -109,3 +109,8 @@ Each entry: what we chose, what we turned down, and why. Newest last. Dates are 
 ## D24. Cadence per agent, cron every 5 minutes; NEAR labels hidden (2026-12-06)
 - **Chose:** the cron runs every 5 minutes and only runs agents that are due; each agent's cadence (5 min–4 h) is set on its card. The owner's fleet runs every 5 minutes so the Arena (8 cycles minimum) can score it before judging. The shell's footer and workspace badge no longer mention NEAR.
 - **Turned down:** ENS on mainnet. It would need real ETH, and per ENS's deployment docs mainnet registrations still run on ENSv1 until the v2 launch completes; Sepolia is the documented ENSv2 network.
+
+## D25. Six strategies and P&L; main link serves the agents build (2026-12-06)
+- **Chose:** four more strategies (RSI dip buyer, Bollinger mean reversion, Breakout, Volatility-targeted DCA) and a mark-to-market P&L per agent computed from its HCS records, for the "Most profitable agent" track. Agents still only buy (USDC → HBAR/ETH): selling the owner's HBAR would need an HBAR allowance MetaMask can't grant.
+- **Chose:** `main` fast-forwarded to the submission branch; `app.flowvault.live` moved to the `flowvault-agentic` Worker (its D1 holds the fleets, secrets and cron), with `workers.dev` kept on because agent cards point at it. The NEAR build stays deployed as `flowvault-app` without the custom domain.
+- **Next:** let Research and insights hand an idea to an agent (owner's suggestion, after the deadline).
