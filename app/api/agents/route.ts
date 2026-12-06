@@ -17,7 +17,7 @@ const limits = z.object({
   maxSlippageBps: z.number().int().min(1).max(1000).optional(),
 }).strict();
 const body = z.discriminatedUnion("op", [
-  z.object({ op: z.literal("create"), kind: z.enum(["smart_dca", "momentum"]), venue: z.enum(["hedera", "uniswap-sepolia"]).optional(), label: z.string().max(24).optional(), baseIn: z.string().regex(/^\d{1,12}$/).optional(), limits: limits.optional(), cycleMin: z.number().int().min(5).max(1440).optional() }).strict(),
+  z.object({ op: z.literal("create"), kind: z.enum(["smart_dca", "momentum", "rsi_dip", "bollinger", "breakout", "vol_target"]), venue: z.enum(["hedera", "uniswap-sepolia"]).optional(), label: z.string().max(24).optional(), baseIn: z.string().regex(/^\d{1,12}$/).optional(), limits: limits.optional(), cycleMin: z.number().int().min(5).max(1440).optional() }).strict(),
   z.object({ op: z.enum(["run", "pause", "resume"]), id: z.string().uuid() }).strict(),
   z.object({ op: z.literal("cadence"), id: z.string().uuid(), cycleMin: z.number().int().min(5).max(1440) }).strict(),
   z.object({ op: z.enum(["arena", "settle", "faucet", "ens_prepare"]) }).strict(),

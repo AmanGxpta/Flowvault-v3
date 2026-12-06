@@ -9,7 +9,7 @@
 import { sha256 } from "@noble/hashes/sha2";
 import { bytesToHex, utf8ToBytes } from "@noble/hashes/utils";
 
-export type StrategyKind = "smart_dca" | "momentum";
+export type StrategyKind = "smart_dca" | "momentum" | "rsi_dip" | "bollinger" | "breakout" | "vol_target";
 export type AgentState = "active" | "paused" | "pruned";
 
 export interface StrategyParams {
@@ -95,6 +95,13 @@ export function realisedVol(closes: number[]) {
 const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x));
 
 /** Holds unless the market data is fresh, long enough and agrees with the second source. */
+/** Wilder's RSI over the last `n` changes. */
+export function rsi(closes: number[], n = 14) {
+  const ch = closes.slice(-(n + 1)).map((x, i, a) => (i ? x - a[i - 1] : 0)).slice(1);
+  const up = ch.filter((c) => c > 0).reduce((a, b) => a + b, 0) / n, dn = -ch.filter((c) => c < 0).reduce((a, b) => a + b, 0) / n;
+  return dn === 0 ? 100 : 100 - 100 / (1 + up / dn);
+}
+
 export function dataProblem(m: MarketView, need: number, now: number): string | null {
   if (m.candles.length < need) return `only ${m.candles.length} candles, need ${need}`;
   const last = m.candles[m.candles.length - 1];
@@ -110,7 +117,7 @@ export function dataProblem(m: MarketView, need: number, now: number): string | 
 export function decide(agent: Pick<Agent, "kind" | "params">, m: MarketView, now: number): Proposal {
   const p = agent.params;
   const base = BigInt(p.baseIn);
-  const need = Math.max(p.maWindow, p.fastWindow ?? 0) + 1;
+  const need = Math.max(p.maWindow, p.fastWindow ?? 0, agent.kind === "rsi_dip" ? 15 : 0) + 1;
   const bad = dataProblem(m, need, now);
   if (bad) return { action: "hold", amountIn: 0n, multBps: 0, why: `Holding: ${bad}.`, rejected: [], signals: {} };
   const closes = m.candles.map((c) => c.close);
@@ -132,6 +139,47 @@ export function decide(agent: Pick<Agent, "kind" | "params">, m: MarketView, now
       : `Price ${fmt(price)} is ${pct(price / ma - 1)} above its average ${fmt(ma)}: buying less than the plain amount.`;
     if (volScale < 1) why += ` Volatility ${pct(vol)} per candle is above the ${pct(p.volCap)} cap, so size is cut to ${pct(volScale)}.`;
     rejected.push({ option: "buy the plain amount", reason: price < ma ? "price is below average, the dip is worth leaning into" : "price is above average, paying up is what the benchmark does" });
+  } else if (agent.kind === "rsi_dip") {
+    // RSI(14): buy hard when oversold, lightly when neutral, not at all when overbought.
+    const r = rsi(closes, 14);
+    signals.rsi = round(r);
+    if (r >= 70) {
+      rejected.push({ option: "buy the plain amount", reason: `RSI ${r.toFixed(0)} is overbought` });
+      return { action: "hold", amountIn: 0n, multBps: 0, why: `Holding: RSI ${r.toFixed(0)} is overbought (≥ 70).`, rejected, signals };
+    }
+    mult = (r < 30 ? 2.5 : r < 45 ? 1.4 : r < 60 ? 0.8 : 0.3) * volScale;
+    why = `RSI(14) is ${r.toFixed(0)}: ${r < 30 ? "oversold, buying 2.5× the plain amount" : r < 45 ? "weak, buying 1.4×" : r < 60 ? "neutral, buying 0.8×" : "stretched, buying only 0.3×"}${volScale < 1 ? `, cut to ${pct(volScale)} for volatility` : ""}.`;
+    rejected.push({ option: "buy the plain amount", reason: "RSI says the price is " + (r < 45 ? "cheap" : "not cheap") });
+  } else if (agent.kind === "bollinger") {
+    // Mean reversion: size by how many standard deviations price sits below its moving average.
+    const win = closes.slice(-p.maWindow);
+    const sd = Math.sqrt(win.reduce((acc, x) => acc + (x - ma) ** 2, 0) / win.length) || 1e-12;
+    const z = (price - ma) / sd;
+    signals.z = round(z);
+    if (z > 1.5) {
+      rejected.push({ option: "buy the plain amount", reason: `price is ${z.toFixed(2)}σ above its band centre` });
+      return { action: "hold", amountIn: 0n, multBps: 0, why: `Holding: price ${fmt(price)} is ${z.toFixed(2)}σ above its ${p.maWindow}-candle average (upper band).`, rejected, signals };
+    }
+    mult = (1 - 0.8 * z) * volScale;
+    why = `Price ${fmt(price)} is ${z.toFixed(2)}σ ${z < 0 ? "below" : "above"} its ${p.maWindow}-candle average ${fmt(ma)}: buying ${(1 - 0.8 * z).toFixed(2)}× the plain amount${z <= -2 ? " (below the lower band)" : ""}.`;
+    rejected.push({ option: "buy the plain amount", reason: "size follows the distance from the band centre" });
+  } else if (agent.kind === "breakout") {
+    // Breakout: buy only when price clears the highest close of the previous window.
+    const prior = closes.slice(-p.maWindow - 1, -1);
+    const high = Math.max(...prior);
+    signals.high = round(high);
+    if (price <= high) {
+      rejected.push({ option: "buy the plain amount", reason: `no breakout: ${fmt(price)} ≤ ${p.maWindow}-candle high ${fmt(high)}` });
+      return { action: "hold", amountIn: 0n, multBps: 0, why: `Holding: no breakout (price ${fmt(price)}, ${p.maWindow}-candle high ${fmt(high)}).`, rejected, signals };
+    }
+    mult = 2 * volScale;
+    why = `Breakout: price ${fmt(price)} cleared the ${p.maWindow}-candle high ${fmt(high)}. Buying 2× the plain amount${volScale < 1 ? `, cut to ${pct(volScale)} for volatility` : ""}.`;
+    rejected.push({ option: "wait for a retest", reason: "breakout strategy buys the break" });
+  } else if (agent.kind === "vol_target") {
+    // Volatility targeting: constant risk per buy. Calm markets get bigger buys, wild ones smaller.
+    mult = vol > 0 ? p.volCap / vol : p.maxMultBps / 10_000;
+    why = `Realised volatility is ${pct(vol)} per candle vs a ${pct(p.volCap)} target: buying ${Math.min(mult, p.maxMultBps / 10_000).toFixed(2)}× the plain amount to keep risk per buy constant.`;
+    rejected.push({ option: "buy the plain amount", reason: "the same dollars carry more risk when volatility is high" });
   } else {
     const fast = mean(closes.slice(-(p.fastWindow ?? 4)));
     signals.fast = round(fast);

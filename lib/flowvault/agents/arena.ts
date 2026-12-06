@@ -28,6 +28,9 @@ export interface Score {
   deployedPct: number | null;
   /** Decision hashes whose outcome is missing (still pending, or the log is incomplete). */
   unsettled: number;
+  /** Mark-to-market profit: what the bought units are worth at the latest reference price vs what was spent. */
+  pnlPct: number | null;
+  pnlUsd: number | null;
 }
 
 export function score(records: AgentRecord[]): Score {
@@ -58,6 +61,9 @@ export function score(records: AgentRecord[]): Score {
     fills++;
   }
   const cycles = [...decisions.values()].filter((d) => d.inputs.price > 0).length;
+  const lastPrice = [...decisions.values()].filter((d) => d.inputs.price > 0).sort((x, y) => Date.parse(x.at) - Date.parse(y.at)).pop()?.inputs.price ?? null;
+  const spentUsd = Number(spent) / 1e6;
+  const pnlUsd = lastPrice && units > 0 ? (units * lastPrice) / 1e6 - spentUsd : null;
   const avgCost = units > 0 ? Number(spent) / units : null;
   const benchAvgCost = benchUnits > 0 ? Number(benchSpent) / benchUnits : null;
   const enough = cycles >= MIN_CYCLES && fills >= MIN_FILLS;
@@ -73,6 +79,8 @@ export function score(records: AgentRecord[]): Score {
     edgeBps: enough && avgCost && benchAvgCost ? Math.round((benchAvgCost / avgCost - 1) * 10_000) : null,
     deployedPct: benchSpent > 0n ? Math.round((Number(spent) / Number(benchSpent)) * 1000) / 10 : null,
     unsettled,
+    pnlUsd: pnlUsd === null ? null : Math.round(pnlUsd * 1e4) / 1e4,
+    pnlPct: pnlUsd === null || spentUsd <= 0 ? null : Math.round((pnlUsd / spentUsd) * 1e4) / 100,
   };
 }
 

@@ -20,17 +20,14 @@ import {
 export const DEFAULT_CYCLE_MIN = 30;
 const CLAIM_MS = 5 * 60_000;
 
-export const PRESETS: Record<StrategyKind, { label: string; params: StrategyParams; limits: AgentLimits }> = {
-  smart_dca: {
-    label: "dca",
-    params: { baseIn: "1000000", maWindow: 16, dipPower: 3, minMultBps: 2500, maxMultBps: 30000, volCap: 0.012 },
-    limits: { perTradeMax: "3000000", dailyMax: "30000000", approvalAbove: "2500000", maxSlippageBps: 150 },
-  },
-  momentum: {
-    label: "momentum",
-    params: { baseIn: "1000000", maWindow: 24, fastWindow: 6, dipPower: 1, minMultBps: 2500, maxMultBps: 20000, volCap: 0.012 },
-    limits: { perTradeMax: "3000000", dailyMax: "30000000", approvalAbove: "2500000", maxSlippageBps: 150 },
-  },
+const LIMITS = { perTradeMax: "3000000", dailyMax: "30000000", approvalAbove: "2500000", maxSlippageBps: 150 };
+export const PRESETS: Record<StrategyKind, { label: string; params: StrategyParams; limits: AgentLimits; title: string; blurb: string }> = {
+  smart_dca: { label: "dca", title: "Smart DCA", blurb: "Buys more below its average, less above, smaller when volatile.", params: { baseIn: "1000000", maWindow: 16, dipPower: 3, minMultBps: 2500, maxMultBps: 30000, volCap: 0.012 }, limits: LIMITS },
+  momentum: { label: "momentum", title: "Momentum", blurb: "Buys 1.5× only in a confirmed uptrend.", params: { baseIn: "1000000", maWindow: 24, fastWindow: 6, dipPower: 1, minMultBps: 2500, maxMultBps: 20000, volCap: 0.012 }, limits: LIMITS },
+  rsi_dip: { label: "rsi", title: "RSI dip buyer", blurb: "Buys up to 2.5× when RSI(14) is oversold; holds when overbought.", params: { baseIn: "1000000", maWindow: 16, dipPower: 1, minMultBps: 2500, maxMultBps: 30000, volCap: 0.015 }, limits: LIMITS },
+  bollinger: { label: "bands", title: "Bollinger mean reversion", blurb: "Sizes by how far price is below its band; holds above the upper band.", params: { baseIn: "1000000", maWindow: 20, dipPower: 1, minMultBps: 2500, maxMultBps: 30000, volCap: 0.015 }, limits: LIMITS },
+  breakout: { label: "breakout", title: "Breakout", blurb: "Buys 2× only when price clears its recent high.", params: { baseIn: "1000000", maWindow: 24, dipPower: 1, minMultBps: 2500, maxMultBps: 20000, volCap: 0.015 }, limits: LIMITS },
+  vol_target: { label: "voltarget", title: "Volatility-targeted DCA", blurb: "Constant risk per buy: bigger when calm, smaller when wild.", params: { baseIn: "1000000", maWindow: 16, dipPower: 1, minMultBps: 2500, maxMultBps: 30000, volCap: 0.008 }, limits: LIMITS },
 };
 
 async function hcs(fleet: Fleet, owner: string, agentId: string, record: AgentRecord, extra: Partial<AgentEvent> = {}) {
@@ -107,7 +104,7 @@ async function registerIdentity(rawKey: string, evm: string, c: { id: string; la
 }
 
 export function describeAgent(a: Pick<Agent, "kind" | "params" | "limits">, owner: string) {
-  const what = a.kind === "smart_dca" ? `Smart DCA: buys HBAR with USDC every cycle, more below its ${a.params.maWindow}-candle average and less above it, cut when volatility is high` : `Momentum: buys HBAR with USDC only in a confirmed uptrend (fast average above slow, price above fast)`;
+  const what = `${PRESETS[a.kind]?.title ?? a.kind}: ${PRESETS[a.kind]?.blurb ?? ""} Spends USDC for HBAR`;
   return `FlowVault agent for Hedera account ${owner}. ${what}. Spends only through the owner's allowance: at most ${Number(a.limits.perTradeMax) / 1e6} USDC per trade and ${Number(a.limits.dailyMax) / 1e6} per day; ${Number(a.limits.approvalAbove) / 1e6} USDC or more waits for the owner. Every decision is on HCS before the trade.`;
 }
 async function baseUrl() {

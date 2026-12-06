@@ -51,6 +51,7 @@ export function AgentsView() {
   const [grant, setGrant] = useState<Record<string, string>>({});
   const [selected, setSelected] = useState<string | null>(null);
   const [fleetLabel, setFleetLabel] = useState("");
+  const [newKind, setNewKind] = useState("rsi_dip");
   useEffect(() => { if (!selected) return; const k = (e: KeyboardEvent) => { if (e.key === "Escape") setSelected(null); }; window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k); }, [selected]);
   const [progress, setProgress] = useState<Progress | null>(null);
   // The page behind an open dialog stays put until it closes.
@@ -91,8 +92,8 @@ export function AgentsView() {
     ...(named ? ["Registering its ENS name, with a resolver only it can edit"] : []),
     "Writing \"created\" to your fleet's HCS decision log",
   ];
-  const create = (kind: "smart_dca" | "momentum", venue?: "uniswap-sepolia") =>
-    withProgress(`Spawning a ${venue ? "Uniswap DCA" : kind === "smart_dca" ? "Smart DCA" : "Momentum"} agent`, createSteps(!!data?.fleet?.ensFleet, !!venue), async () => {
+  const create = (kind: string, venue?: "uniswap-sepolia") =>
+    withProgress(`Spawning a ${data?.presets?.[kind]?.title ?? kind} agent${venue ? " on Uniswap" : ""}`, createSteps(!!data?.fleet?.ensFleet, !!venue), async () => {
       const a = (await api("/api/agents", { op: "create", kind, ...(venue ? { venue } : {}) })).agent;
       return { lines: agentLines(a), note: `Next: set ${a.label}'s allowance on its card. Until then it can decide but can't spend.` };
     });
@@ -142,7 +143,7 @@ export function AgentsView() {
           <div onClick={(e) => e.stopPropagation()} style={{ ...card, width: "min(860px,100%)", padding: "22px 24px", boxShadow: "0 24px 70px rgba(0,0,0,.35)", display: "flex", flexDirection: "column", gap: 12 }}>
             <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
               <div style={{ fontWeight: 650, fontSize: 19 }}>{a.ensName ? <A href={`https://sepolia.app.ens.domains/${a.ensName}`}>{a.ensName}</A> : a.label}</div>
-              <Chip tone="plain">{a.kind === "smart_dca" ? "Smart DCA" : "Momentum"}{a.generation ? ` · gen ${a.generation}` : ""}</Chip>
+              <Chip tone="plain">{data?.presets?.[a.kind]?.title ?? a.kind}{a.generation ? ` · gen ${a.generation}` : ""}</Chip>
               <Chip tone="info">{a.venue === "uniswap-sepolia" ? "Uniswap · Sepolia · USDC→ETH" : "SaucerSwap · Hedera · USDC→HBAR"}</Chip>
               {a.state === "paused" ? <Chip tone="warn">Paused</Chip> : null}
               <div style={{ flex: 1 }} />
@@ -246,9 +247,11 @@ export function AgentsView() {
             <div style={{ fontSize: 20, fontWeight: 600, letterSpacing: "-0.02em" }}>Your fleet</div>
             <div style={muted}>Goal: turn USDC into HBAR at a lower average cost than buying the same amount every cycle.</div>
             <div style={{ flex: 1 }} />
-            <Btn small onClick={() => create("smart_dca")} disabled={!!busy}>+ Smart DCA</Btn>
-            <Btn small onClick={() => create("momentum")} disabled={!!busy}>+ Momentum</Btn>
-            <Btn small onClick={() => create("smart_dca", "uniswap-sepolia")} disabled={!!busy}>+ Uniswap DCA</Btn>
+            <select aria-label="Strategy for a new agent" value={newKind} onChange={(e) => setNewKind(e.target.value)} style={{ padding: "7px 10px", borderRadius: 10, border: "1px solid var(--fvb-DDE1D4)", background: "var(--fvb-FFFFFF)", color: "inherit", fontSize: 13 }} title={data?.presets?.[newKind]?.blurb}>
+              {Object.entries(data?.presets ?? {}).map(([k, v]: any) => <option key={k} value={k}>{v.title}: {v.blurb}</option>)}
+            </select>
+            <Btn small onClick={() => create(newKind as any)} disabled={!!busy}>+ Spawn on Hedera</Btn>
+            <Btn small onClick={() => create(newKind as any, "uniswap-sepolia")} disabled={!!busy}>+ Spawn on Uniswap</Btn>
             <Btn small onClick={() => withProgress("Arena round", ["Reading every agent's decisions and outcomes from HCS", "Scoring each agent against a plain DCA at the same prices", "Agents write their own scores to their ENS names", "If one is clearly behind: pruning it (its ENS name is removed) and spawning a variant of the leader"], async () => {
               const r = (await api("/api/agents", { op: "arena" })).arena;
               if (!r.pruned) return { lines: [{ label: "Result", value: r.reason }] };
@@ -267,13 +270,14 @@ export function AgentsView() {
                   <div key={a.id} role="button" tabIndex={0} aria-label={`Open ${a.ensName ?? a.label}`} onClick={() => setSelected(a.id)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setSelected(a.id); } }} style={{ ...card, display: "flex", flexDirection: "column", gap: 10, cursor: "pointer" }}>
                     <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
                       <div style={{ fontWeight: 650, fontSize: 16 }}>{a.ensName ? <A href={`https://sepolia.app.ens.domains/${a.ensName}`}>{a.ensName}</A> : a.label}</div>
-                      <Chip tone="plain">{a.kind === "smart_dca" ? "Smart DCA" : "Momentum"}{a.generation ? ` · gen ${a.generation}` : ""}</Chip>
+                      <Chip tone="plain">{data?.presets?.[a.kind]?.title ?? a.kind}{a.generation ? ` · gen ${a.generation}` : ""}</Chip>
                       <Chip tone="info">{a.venue === "uniswap-sepolia" ? "Uniswap · Sepolia · USDC→ETH" : "SaucerSwap · Hedera · USDC→HBAR"}</Chip>
                       {a.state === "paused" ? <Chip tone="warn">Paused</Chip> : null}
                       {a.id === leader ? <Chip tone="good">Leading</Chip> : null}
                     </div>
                     <div style={{ display: "flex", gap: 18, flexWrap: "wrap" }}>
                       <div><div style={eyebrow}>VS PLAIN DCA</div><div style={{ marginTop: 3, fontSize: 20, fontWeight: 600, fontVariantNumeric: "tabular-nums", color: edge > 0 ? "var(--fvc-3F6B3C)" : edge < 0 ? "var(--fvc-9A3F32)" : "inherit" }}>{s.status === "scored" ? `${edge > 0 ? "+" : ""}${edge} bps` : "—"}</div></div>
+                      <div><div style={eyebrow}>P&amp;L</div><div style={{ marginTop: 3, fontSize: 20, fontWeight: 600, fontVariantNumeric: "tabular-nums", color: s.pnlPct > 0 ? "var(--fvc-3F6B3C)" : s.pnlPct < 0 ? "var(--fvc-9A3F32)" : "inherit" }}>{s.pnlPct === null || s.pnlPct === undefined ? "—" : `${s.pnlPct > 0 ? "+" : ""}${s.pnlPct}%`}</div></div>
                       <div><div style={eyebrow}>CYCLES · FILLS</div><div style={{ marginTop: 3, fontSize: 20, fontWeight: 600, fontVariantNumeric: "tabular-nums" }}>{s.cycles ?? 0} · {s.fills ?? 0}</div></div>
                       <div><div style={eyebrow}>ALLOWANCE LEFT</div><div style={{ marginTop: 3, fontSize: 20, fontWeight: 600, fontVariantNumeric: "tabular-nums" }}>{usdc(a.allowance)}</div></div>
                     </div>
